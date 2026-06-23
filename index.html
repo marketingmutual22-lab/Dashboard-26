@@ -479,7 +479,7 @@
     </div>
     <div class="filter-group">
       <label for="ageFilter">Rango de edad</label>
-      <select id="ageFilter"></select>
+      <div class="multi-control" id="ageFilter"></div>
     </div>
     <div class="filter-group">
       <label for="statusFilter">Estado</label>
@@ -611,7 +611,8 @@ const els = {
 };
 const multiFilters = {
   group: new Set(),
-  collectionCompany: new Set()
+  collectionCompany: new Set(),
+  age: new Set()
 };
 
 function fmt(n) { return new Intl.NumberFormat("es-AR").format(Math.round(n || 0)); }
@@ -642,7 +643,7 @@ function fillSelect(select, values, allLabel) {
   });
 }
 function renderMultiFilter(container, key, field, allLabel, options = {}) {
-  const values = uniqueSorted(field);
+  const values = options.values || uniqueSorted(field);
   const selectAllButton = options.selectAll ? `<button type="button" class="multi-select-all" id="${key}SelectAll">Todas</button>` : "";
   container.innerHTML = `
     <div class="multi-toolbar${options.selectAll ? " has-select-all" : ""}">
@@ -705,7 +706,7 @@ function initFilters() {
   renderMultiFilter(els.group, "group", "grupo", "Todos los grupos", { selectAll: true });
   renderMultiFilter(els.collectionCompany, "collectionCompany", "empresaCobro", "Todas las empresas de cobro", { selectAll: true });
   fillSelect(els.gender, uniqueSorted("genero"), "Todos los géneros");
-  fillSelect(els.age, uniqueAgeBuckets(), "Todos los rangos");
+  renderMultiFilter(els.age, "age", "rangoEdad", "Todos los rangos", { selectAll: true, values: uniqueAgeBuckets() });
   fillSelect(els.status, uniqueSorted("estado"), "Todos los estados");
 }
 function currentFilters() {
@@ -716,7 +717,7 @@ function currentFilters() {
     groups: [...multiFilters.group],
     collectionCompanies: [...multiFilters.collectionCompany],
     gender: els.gender.value,
-    age: els.age.value,
+    ageRanges: [...multiFilters.age],
     status: els.status.value
   };
 }
@@ -727,7 +728,7 @@ function passes(r, f) {
   if (f.groups.length && !f.groups.includes(r.grupo)) return false;
   if (f.collectionCompanies.length && !f.collectionCompanies.includes(r.empresaCobro)) return false;
   if (f.gender !== "ALL" && r.genero !== f.gender) return false;
-  if (f.age !== "ALL" && r.rangoEdad !== f.age) return false;
+  if (f.ageRanges.length && !f.ageRanges.includes(r.rangoEdad)) return false;
   if (f.status !== "ALL" && r.estado !== f.status) return false;
   return true;
 }
@@ -992,7 +993,7 @@ function updateFilterNote(rows) {
   if (f.groups.length) active.push(`${fmt(f.groups.length)} grupos`);
   if (f.collectionCompanies.length) active.push(`${fmt(f.collectionCompanies.length)} empresas de cobro`);
   if (f.gender !== "ALL") active.push(f.gender);
-  if (f.age !== "ALL") active.push(f.age);
+  if (f.ageRanges.length) active.push(`${fmt(f.ageRanges.length)} rangos de edad`);
   if (f.status !== "ALL") active.push(f.status);
   document.getElementById("filterNote").innerHTML = `
     <strong>${fmt(rows.length)}</strong> socios en la selección actual.<br>
@@ -1029,13 +1030,15 @@ function exportCsv() {
   URL.revokeObjectURL(url);
 }
 initFilters();
-[els.year, els.province, els.locality, els.gender, els.age, els.status].forEach(select => select.addEventListener("change", updateDashboard));
+[els.year, els.province, els.locality, els.gender, els.status].forEach(select => select.addEventListener("change", updateDashboard));
 document.getElementById("resetButton").addEventListener("click", () => {
-  [els.year, els.province, els.locality, els.gender, els.age, els.status].forEach(select => select.value = "ALL");
+  [els.year, els.province, els.locality, els.gender, els.status].forEach(select => select.value = "ALL");
   multiFilters.group.clear();
   multiFilters.collectionCompany.clear();
+  multiFilters.age.clear();
   renderMultiFilter(els.group, "group", "grupo", "Todos los grupos", { selectAll: true });
   renderMultiFilter(els.collectionCompany, "collectionCompany", "empresaCobro", "Todas las empresas de cobro", { selectAll: true });
+  renderMultiFilter(els.age, "age", "rangoEdad", "Todos los rangos", { selectAll: true, values: uniqueAgeBuckets() });
   updateDashboard();
 });
 document.getElementById("csvButton").addEventListener("click", exportCsv);
